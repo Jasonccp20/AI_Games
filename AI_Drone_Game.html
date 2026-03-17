@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drone Gesture Control MVP</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Noto Sans TC", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #111827;
+      border-bottom: 1px solid #1f2937;
+    }
+
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #9ca3af;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    button.secondary {
+      background: #374151;
+    }
+
+    button.success {
+      background: #16a34a;
+    }
+
+    button.warning {
+      background: #ea580c;
+    }
+
+    button.purple {
+      background: #7c3aed;
+    }
+
+    button.teal {
+      background: #0f766e;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      padding: 16px;
+      flex: 1;
+    }
+
+    .stage-card,
+    .panel {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      background: #000;
+      aspect-ratio: 16 / 9;
+    }
+
+    video,
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    video {
+      transform: scaleX(-1);
+      opacity: 0.45;
+      background: #000;
+    }
+
+    canvas {
+      z-index: 2;
+    }
+
+    .panel {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: #0b1220;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: #fbbf24;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0;
+      font-size: 14px;
+    }
+
+    .label {
+      color: #9ca3af;
+    }
+
+    .value {
+      font-weight: 700;
+      color: #f3f4f6;
+      text-align: right;
+    }
+
+    .instructions {
+      line-height: 1.7;
+      font-size: 14px;
+      color: #d1d5db;
+    }
+
+    .instructions ul {
+      margin: 8px 0 0 18px;
+      padding: 0;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #9ca3af;
+      line-height: 1.6;
+    }
+
+    .footer-note {
+      padding: 0 16px 16px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+
+    @media (max-width: 980px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="title-group">
+        <div class="title" id="uiTitle">Drone Gesture Control</div>
+        <div class="subtitle" id="uiSubtitle">Web MVP with camera hand tracking</div>
+      </div>
+      <div class="top-actions">
+        <button id="langBtn" class="secondary">EN / 中文</button>
+        <button id="audioBtn" class="purple">Enable Audio</button>
+        <button id="musicBtn" class="teal">BGM: Off</button>
+        <button id="cameraBtn">Start Camera</button>
+        <button id="startBtn" class="success">Start Game</button>
+        <button id="resetBtn" class="warning">Reset</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="stage-card">
+        <div class="stage-wrap">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="card">
+          <h3 id="gameInfoTitle">Game Info</h3>
+          <div class="info-row">
+            <span class="label" id="scoreLabel">Score</span>
+            <span class="value" id="scoreValue">0</span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="timeLabel">Time</span>
+            <span class="value" id="timeValue">60</span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="missionLabel">Mission</span>
+            <span class="value" id="missionValue">-</span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="gestureLabel">Gesture</span>
+            <span class="value" id="gestureValue">-</span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="droneLabel">Drone</span>
+            <span class="value" id="droneValue">Grounded</span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="cameraStatusLabel">Camera</span>
+            <span class="value"><span class="status-pill" id="cameraStatusValue">Not started</span></span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="audioStatusLabel">Audio</span>
+            <span class="value"><span class="status-pill" id="audioStatusValue">Locked</span></span>
+          </div>
+          <div class="info-row">
+            <span class="label" id="musicStatusLabel">BGM</span>
+            <span class="value"><span class="status-pill" id="musicStatusValue">Off</span></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 id="instructionsTitle">How to Play</h3>
+          <div class="instructions" id="instructionsBody"></div>
+        </div>
+
+        <div class="card">
+          <h3 id="gestureGuideTitle">Gesture Guide</h3>
+          <div class="instructions" id="gestureGuideBody"></div>
+        </div>
+
+        <div class="card">
+          <h3 id="tipsTitle">Tips</h3>
+          <div class="hint" id="tipsBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note" id="footerNote">
+      This MVP uses MediaPipe Hands from CDN. If the network blocks external CDN resources, hand tracking may fail to load.
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const I18N = {
+      zh: {
+        title: "無人機手勢控制",
+        subtitle: "網頁版 MVP：使用攝影機進行手部追蹤",
+        startCamera: "啟動攝影機",
+        startGame: "開始遊戲",
+        reset: "重置",
+        enableAudio: "啟用音效",
+        disableAudio: "音效已啟用",
+        musicOn: "背景音樂：開",
+        musicOff: "背景音樂：關",
+        gameInfo: "遊戲資訊",
+        score: "分數",
+        time: "時間",
+        mission: "任務",
+        gesture: "手勢",
+        drone: "無人機",
+        camera: "攝影機",
+        audio: "音效",
+        bgm: "背景音樂",
+        audioLocked: "未啟用",
+        audioReady: "已啟用",
+        cameraNotStarted: "未啟動",
+        cameraReady: "已啟動",
+        cameraError: "啟動失敗",
+        bgmOn: "開啟",
+        bgmOff: "關閉",
+        instructionsTitle: "遊戲說明",
+        gestureGuideTitle: "手勢指南",
+        tipsTitle: "使用提示",
+        footer: "本 MVP 使用 MediaPipe Hands CDN。若網路阻擋外部 CDN，手勢追蹤可能無法載入。",
+        instructionsHtml: `
+          <div>
+            這是一個使用手勢操作無人機的網頁遊戲。
+            你需要在限時內完成循環任務：
+            <ul>
+              <li>先用張開手掌讓無人機起飛</li>
+              <li>再用單指指向控制飛到目標點</li>
+              <li>最後用握拳讓無人機降落到平台</li>
+              <li>完成後會重新進入下一輪任務</li>
+            </ul>
+          </div>
+        `,
+        gestureGuideHtml: `
+          <ul>
+            <li><b>張開手掌</b>：起飛</li>
+            <li><b>食指指向</b>：移動無人機</li>
+            <li><b>握拳</b>：降落</li>
+          </ul>
+        `,
+        tipsHtml: `
+          <div>
+            建議站在光線充足的地方，手掌盡量放在畫面中央。<br>
+            若辨識不穩定，請放慢動作並與鏡頭保持適當距離。<br>
+            瀏覽器通常要先有點擊互動，才能播放音效與背景音樂。
+          </div>
+        `,
+        missionTakeoff: "起飛",
+        missionFly: "飛往目標",
+        missionLand: "降落",
+        stateGrounded: "地面",
+        stateFlying: "飛行中",
+        stateLanding: "降落中",
+        gestureNone: "無",
+        gestureOpen: "張開手掌",
+        gestureFist: "握拳",
+        gesturePoint: "指向",
+        gestureOther: "其他",
+        statusMenu: "按下開始遊戲",
+        statusNeedCamera: "請先啟動攝影機",
+        statusGameOver: "遊戲結束",
+        statusSuccess: "成功",
+        statusTargetReached: "抵達目標",
+        statusLanded: "成功降落",
+        alertCameraFailed: "無法啟動攝影機，請確認已允許瀏覽器使用鏡頭。"
+      },
+      en: {
+        title: "Drone Gesture Control",
+        subtitle: "Web MVP with camera hand tracking",
+        startCamera: "Start Camera",
+        startGame: "Start Game",
+        reset: "Reset",
+        enableAudio: "Enable Audio",
+        disableAudio: "Audio Ready",
+        musicOn: "BGM: On",
+        musicOff: "BGM: Off",
+        gameInfo: "Game Info",
+        score: "Score",
+        time: "Time",
+        mission: "Mission",
+        gesture: "Gesture",
+        drone: "Drone",
+        camera: "Camera",
+        audio: "Audio",
+        bgm: "BGM",
+        audioLocked: "Locked",
+        audioReady: "Ready",
+        cameraNotStarted: "Not started",
+        cameraReady: "Ready",
+        cameraError: "Failed",
+        bgmOn: "On",
+        bgmOff: "Off",
+        instructionsTitle: "How to Play",
+        gestureGuideTitle: "Gesture Guide",
+        tipsTitle: "Tips",
+        footer: "This MVP uses MediaPipe Hands from CDN. If the network blocks external CDN resources, hand tracking may fail to load.",
+        instructionsHtml: `
+          <div>
+            This is a gesture-controlled drone web game.
+            Complete the looped missions before time runs out:
+            <ul>
+              <li>Use an open palm to make the drone take off</li>
+              <li>Use one pointing finger to move the drone to the target</li>
+              <li>Use a fist to land on the landing pad</li>
+              <li>After landing, the next mission cycle starts again</li>
+            </ul>
+          </div>
+        `,
+        gestureGuideHtml: `
+          <ul>
+            <li><b>Open Palm</b>: Takeoff</li>
+            <li><b>Pointing Finger</b>: Move the drone</li>
+            <li><b>Fist</b>: Land</li>
+          </ul>
+        `,
+        tipsHtml: `
+          <div>
+            Stand in a well-lit area and keep your hand near the center of the frame.<br>
+            If detection is unstable, move more slowly and keep a clear distance from the camera.<br>
+            Browsers usually require a user interaction before sound or background music can play.
+          </div>
+        `,
+        missionTakeoff: "Takeoff",
+        missionFly: "Fly to Target",
+        missionLand: "Land",
+        stateGrounded: "Grounded",
+        stateFlying: "Flying",
+        stateLanding: "Landing",
+        gestureNone: "None",
+        gestureOpen: "Open Palm",
+        gestureFist: "Fist",
+        gesturePoint: "Point",
+        gestureOther: "Other",
+        statusMenu: "Press Start Game",
+        statusNeedCamera: "Please start the camera first",
+        statusGameOver: "Game Over",
+        statusSuccess: "Success",
+        statusTargetReached: "Target Reached",
+        statusLanded: "Landed Successfully",
+        alertCameraFailed: "Unable to start the camera. Please allow camera access in your browser."
+      }
+    };
+
+    let lang = "zh";
+
+    const ui = {
+      title: document.getElementById("uiTitle"),
+      subtitle: document.getElementById("uiSubtitle"),
+      langBtn: document.getElementById("langBtn"),
+      audioBtn: document.getElementById("audioBtn"),
+      musicBtn: document.getElementById("musicBtn"),
+      cameraBtn: document.getElementById("cameraBtn"),
+      startBtn: document.getElementById("startBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      gameInfoTitle: document.getElementById("gameInfoTitle"),
+      scoreLabel: document.getElementById("scoreLabel"),
+      timeLabel: document.getElementById("timeLabel"),
+      missionLabel: document.getElementById("missionLabel"),
+      gestureLabel: document.getElementById("gestureLabel"),
+      droneLabel: document.getElementById("droneLabel"),
+      cameraStatusLabel: document.getElementById("cameraStatusLabel"),
+      audioStatusLabel: document.getElementById("audioStatusLabel"),
+      musicStatusLabel: document.getElementById("musicStatusLabel"),
+      instructionsTitle: document.getElementById("instructionsTitle"),
+      gestureGuideTitle: document.getElementById("gestureGuideTitle"),
+      tipsTitle: document.getElementById("tipsTitle"),
+      instructionsBody: document.getElementById("instructionsBody"),
+      gestureGuideBody: document.getElementById("gestureGuideBody"),
+      tipsBody: document.getElementById("tipsBody"),
+      footerNote: document.getElementById("footerNote"),
+      scoreValue: document.getElementById("scoreValue"),
+      timeValue: document.getElementById("timeValue"),
+      missionValue: document.getElementById("missionValue"),
+      gestureValue: document.getElementById("gestureValue"),
+      droneValue: document.getElementById("droneValue"),
+      cameraStatusValue: document.getElementById("cameraStatusValue"),
+      audioStatusValue: document.getElementById("audioStatusValue"),
+      musicStatusValue: document.getElementById("musicStatusValue"),
+    };
+
+    function t(key) {
+      return I18N[lang][key];
+    }
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let hands = null;
+    let cameraStarted = false;
+    let stream = null;
+    let latestLandmarks = null;
+    let currentGesture = "none";
+    let currentGesturePos = null;
+    let gestureStableTime = 0;
+    let lastGesture = "none";
+    let lastFrameTime = 0;
+
+    const GAME_W = 1280;
+    const GAME_H = 720;
+    const GAME_DURATION = 60;
+
+    const game = {
+      state: "MENU",
+      startTime: 0,
+      score: 0,
+      remainingTime: GAME_DURATION,
+      message: "",
+      drone: null,
+      target: null,
+      pad: null,
+      currentMission: "TAKEOFF"
+    };
+
+    const audioState = {
+      context: null,
+      masterGain: null,
+      sfxGain: null,
+      musicGain: null,
+      enabled: false,
+      musicEnabled: false,
+      musicNodes: [],
+      musicStarted: false,
+      musicPulseTimer: 0
+    };
+
+    function initAudio() {
+      if (audioState.enabled) return;
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      audioState.context = new AudioCtx();
+      audioState.masterGain = audioState.context.createGain();
+      audioState.sfxGain = audioState.context.createGain();
+      audioState.musicGain = audioState.context.createGain();
+
+      audioState.masterGain.gain.value = 0.9;
+      audioState.sfxGain.gain.value = 0.8;
+      audioState.musicGain.gain.value = 0.18;
+
+      audioState.sfxGain.connect(audioState.masterGain);
+      audioState.musicGain.connect(audioState.masterGain);
+      audioState.masterGain.connect(audioState.context.destination);
+
+      audioState.enabled = true;
+      updateAudioUI();
+    }
+
+    async function unlockAudio() {
+      try {
+        initAudio();
+        if (!audioState.context) return;
+        if (audioState.context.state === "suspended") {
+          await audioState.context.resume();
+        }
+        audioState.enabled = true;
+        playButtonClickSound();
+        updateAudioUI();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function stopAllMusicNodes() {
+      for (const node of audioState.musicNodes) {
+        try {
+          if (node.stop) node.stop();
+        } catch (e) {}
+      }
+      audioState.musicNodes = [];
+    }
+
+    function toggleMusic() {
+      if (!audioState.enabled) return;
+      audioState.musicEnabled = !audioState.musicEnabled;
+
+      if (!audioState.musicEnabled) {
+        stopAllMusicNodes();
+        audioState.musicStarted = false;
+      }
+
+      playButtonClickSound();
+      updateAudioUI();
+    }
+
+    function updateAudioUI() {
+      ui.audioBtn.textContent = audioState.enabled ? t("disableAudio") : t("enableAudio");
+      ui.musicBtn.textContent = audioState.musicEnabled ? t("musicOn") : t("musicOff");
+      ui.audioStatusValue.textContent = audioState.enabled ? t("audioReady") : t("audioLocked");
+      ui.musicStatusValue.textContent = audioState.musicEnabled ? t("bgmOn") : t("bgmOff");
+    }
+
+    function createOsc(type, frequency, start, duration, gainValue, destination, attack = 0.005, release = 0.12) {
+      const ctx = audioState.context;
+      if (!ctx) return null;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(gainValue, start + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration + release);
+
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.start(start);
+      osc.stop(start + duration + release + 0.02);
+      return { osc, gain };
+    }
+
+    function playNoiseBurst(start, duration, gainValue, highpassFreq = 600) {
+      const ctx = audioState.context;
+      if (!ctx || !audioState.enabled) return;
+
+      const bufferSize = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      filter.type = "highpass";
+      filter.frequency.value = highpassFreq;
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(gainValue, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      source.buffer = buffer;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioState.sfxGain);
+
+      source.start(start);
+      source.stop(start + duration + 0.02);
+    }
+
+    function playTakeoffSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      const a = createOsc("sawtooth", 180, now, 0.45, 0.10, audioState.sfxGain, 0.01, 0.15);
+      const b = createOsc("triangle", 260, now, 0.45, 0.08, audioState.sfxGain, 0.01, 0.15);
+      a.osc.frequency.linearRampToValueAtTime(520, now + 0.45);
+      b.osc.frequency.linearRampToValueAtTime(760, now + 0.45);
+      playNoiseBurst(now, 0.15, 0.015, 1200);
+    }
+
+    function playLandingSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      const a = createOsc("sawtooth", 520, now, 0.5, 0.09, audioState.sfxGain, 0.01, 0.15);
+      const b = createOsc("triangle", 300, now, 0.5, 0.07, audioState.sfxGain, 0.01, 0.15);
+      a.osc.frequency.linearRampToValueAtTime(180, now + 0.5);
+      b.osc.frequency.linearRampToValueAtTime(120, now + 0.5);
+      playNoiseBurst(now + 0.18, 0.08, 0.01, 800);
+    }
+
+    function playSuccessSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      createOsc("triangle", 523.25, now, 0.09, 0.08, audioState.sfxGain);
+      createOsc("triangle", 659.25, now + 0.09, 0.09, 0.08, audioState.sfxGain);
+      createOsc("triangle", 783.99, now + 0.18, 0.14, 0.10, audioState.sfxGain);
+    }
+
+    function playTargetReachedSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      createOsc("square", 440, now, 0.06, 0.05, audioState.sfxGain);
+      createOsc("square", 659, now + 0.07, 0.06, 0.05, audioState.sfxGain);
+      createOsc("triangle", 880, now + 0.14, 0.10, 0.08, audioState.sfxGain);
+    }
+
+    function playWarningSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      createOsc("square", 880, now, 0.07, 0.04, audioState.sfxGain, 0.002, 0.03);
+      createOsc("square", 880, now + 0.1, 0.07, 0.04, audioState.sfxGain, 0.002, 0.03);
+    }
+
+    function playGameOverSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      const notes = [392, 330, 262];
+      notes.forEach((f, i) => {
+        createOsc("triangle", f, now + i * 0.18, 0.24, 0.08, audioState.sfxGain, 0.01, 0.12);
+      });
+    }
+
+    function playButtonClickSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      createOsc("triangle", 700, now, 0.03, 0.035, audioState.sfxGain, 0.002, 0.03);
+      createOsc("triangle", 920, now + 0.03, 0.03, 0.03, audioState.sfxGain, 0.002, 0.03);
+    }
+
+    function playMoveTickSound() {
+      if (!audioState.enabled || !audioState.context) return;
+      const now = audioState.context.currentTime;
+      createOsc("triangle", 320, now, 0.03, 0.015, audioState.sfxGain, 0.002, 0.02);
+    }
+
+    function playBackgroundMusicPulse() {
+      if (!audioState.enabled || !audioState.musicEnabled || !audioState.context) return;
+
+      const ctx = audioState.context;
+      const now = ctx.currentTime;
+
+      const bassNotes = [110, 123.47, 146.83, 98];
+      const padNotes = [
+        [220, 277.18, 329.63],
+        [246.94, 311.13, 369.99],
+        [293.66, 369.99, 440],
+        [196, 246.94, 293.66]
+      ];
+
+      const step = Math.floor(now / 1.6) % 4;
+      const bass = bassNotes[step];
+      const chord = padNotes[step];
+
+      const bassNode = createOsc("sine", bass, now, 1.2, 0.04, audioState.musicGain, 0.02, 0.4);
+      const bassNode2 = createOsc("triangle", bass * 2, now, 0.8, 0.015, audioState.musicGain, 0.02, 0.3);
+
+      const chordNodes = chord.map((n, i) =>
+        createOsc("triangle", n, now + i * 0.02, 1.35, 0.018, audioState.musicGain, 0.05, 0.5)
+      );
+
+      audioState.musicNodes.push(bassNode.osc, bassNode2.osc, ...chordNodes.map(n => n.osc));
+
+      const melodyPool = [523.25, 587.33, 659.25, 783.99];
+      const melody = melodyPool[(step + Math.floor(now * 2)) % melodyPool.length];
+      const melodyNode = createOsc("square", melody, now + 0.55, 0.15, 0.008, audioState.musicGain, 0.01, 0.1);
+      audioState.musicNodes.push(melodyNode.osc);
+
+      if (audioState.musicNodes.length > 64) {
+        audioState.musicNodes.splice(0, 32);
+      }
+    }
+
+    function applyLanguage() {
+      ui.title.textContent = t("title");
+      ui.subtitle.textContent = t("subtitle");
+      ui.cameraBtn.textContent = t("startCamera");
+      ui.startBtn.textContent = t("startGame");
+      ui.resetBtn.textContent = t("reset");
+      ui.gameInfoTitle.textContent = t("gameInfo");
+      ui.scoreLabel.textContent = t("score");
+      ui.timeLabel.textContent = t("time");
+      ui.missionLabel.textContent = t("mission");
+      ui.gestureLabel.textContent = t("gesture");
+      ui.droneLabel.textContent = t("drone");
+      ui.cameraStatusLabel.textContent = t("camera");
+      ui.audioStatusLabel.textContent = t("audio");
+      ui.musicStatusLabel.textContent = t("bgm");
+      ui.instructionsTitle.textContent = t("instructionsTitle");
+      ui.gestureGuideTitle.textContent = t("gestureGuideTitle");
+      ui.tipsTitle.textContent = t("tipsTitle");
+      ui.instructionsBody.innerHTML = t("instructionsHtml");
+      ui.gestureGuideBody.innerHTML = t("gestureGuideHtml");
+      ui.tipsBody.innerHTML = t("tipsHtml");
+      ui.footerNote.textContent = t("footer");
+      updateAudioUI();
+      updateInfoPanel();
+    }
+
+    ui.langBtn.addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      playButtonClickSound();
+      applyLanguage();
+    });
+
+    const GAME_LABELS = {
+      TAKEOFF: () => t("missionTakeoff"),
+      FLY_TO_TARGET: () => t("missionFly"),
+      LAND: () => t("missionLand")
+    };
+
+    class Drone {
+      constructor() {
+        this.x = GAME_W / 2;
+        this.y = GAME_H - 100;
+        this.targetX = this.x;
+        this.targetY = this.y;
+        this.groundY = GAME_H - 100;
+        this.isFlying = false;
+        this.isLanding = false;
+        this.propellerAngle = 0;
+        this.size = 38;
+      }
+
+      reset() {
+        this.x = GAME_W / 2;
+        this.y = this.groundY;
+        this.targetX = this.x;
+        this.targetY = this.y;
+        this.isFlying = false;
+        this.isLanding = false;
+        this.propellerAngle = 0;
+      }
+
+      takeoff() {
+        if (!this.isFlying) {
+          this.isFlying = true;
+          this.isLanding = false;
+          this.targetY = GAME_H / 2;
+          playTakeoffSound();
+        }
+      }
+
+      land() {
+        if (this.isFlying && !this.isLanding) {
+          this.isLanding = true;
+          this.targetY = this.groundY;
+          playLandingSound();
+        }
+      }
+
+      moveTo(x, y) {
+        if (this.isFlying && !this.isLanding) {
+          this.targetX = Math.max(80, Math.min(GAME_W - 80, x));
+          this.targetY = Math.max(100, Math.min(GAME_H - 150, y));
+        }
+      }
+
+      update(dt) {
+        const dx = this.targetX - this.x;
+        const dy = this.targetY - this.y;
+        this.x += dx * Math.min(0.12, dt * 6);
+        this.y += dy * Math.min(0.12, dt * 6);
+
+        if (this.isLanding && Math.abs(this.y - this.groundY) < 5) {
+          this.y = this.groundY;
+          this.isFlying = false;
+          this.isLanding = false;
+        }
+
+        if (this.isFlying) {
+          this.propellerAngle += 900 * dt;
+        }
+      }
+
+      draw(ctx) {
+        const x = this.x;
+        const y = this.y;
+
+        ctx.save();
+
+        ctx.strokeStyle = "#666";
+        ctx.lineWidth = 5;
+        const arms = [[-52, -28],[52, -28],[-52, 28],[52, 28]];
+
+        for (const [ax, ay] of arms) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + ax, y + ay);
+          ctx.stroke();
+
+          ctx.fillStyle = "#444";
+          ctx.beginPath();
+          ctx.arc(x + ax, y + ay, 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (this.isFlying) {
+            ctx.strokeStyle = "rgba(220,220,220,0.7)";
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 2; i++) {
+              const rad = (this.propellerAngle + i * 180 + (ax + ay)) * Math.PI / 180;
+              const px = x + ax + Math.cos(rad) * 22;
+              const py = y + ay + Math.sin(rad) * 22;
+              ctx.beginPath();
+              ctx.moveTo(x + ax, y + ay);
+              ctx.lineTo(px, py);
+              ctx.stroke();
+            }
+          } else {
+            ctx.strokeStyle = "#bbb";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + ax - 14, y + ay);
+            ctx.lineTo(x + ax + 14, y + ay);
+            ctx.stroke();
+          }
+        }
+
+        ctx.fillStyle = "#3f3f46";
+        ctx.beginPath();
+        ctx.ellipse(x, y, 42, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#9ca3af";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(x, y + 5, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = this.isFlying ? "#22c55e" : "#ef4444";
+        ctx.beginPath();
+        ctx.arc(x - 35, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x + 35, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    class Target {
+      constructor() {
+        this.x = 0;
+        this.y = 0;
+        this.radius = 50;
+        this.active = false;
+        this.pulse = 0;
+      }
+
+      spawn() {
+        this.x = randInt(150, GAME_W - 150);
+        this.y = randInt(150, GAME_H - 250);
+        this.active = true;
+        this.pulse = 0;
+      }
+
+      update(dt) {
+        this.pulse += 240 * dt;
+      }
+
+      checkReached(droneX, droneY) {
+        if (!this.active) return false;
+        const d = Math.hypot(this.x - droneX, this.y - droneY);
+        return d < this.radius + 30;
+      }
+
+      draw(ctx) {
+        if (!this.active) return;
+        const pulseSize = Math.sin(this.pulse * Math.PI / 180) * 10;
+
+        ctx.save();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius + pulseSize, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius / 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(this.x - 30, this.y);
+        ctx.lineTo(this.x + 30, this.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y - 30);
+        ctx.lineTo(this.x, this.y + 30);
+        ctx.stroke();
+
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 20px Arial";
+        ctx.fillText("TARGET", this.x - 42, this.y - this.radius - 16);
+        ctx.restore();
+      }
+    }
+
+    class LandingPad {
+      constructor() {
+        this.x = GAME_W / 2;
+        this.y = GAME_H - 100;
+        this.width = 120;
+        this.height = 40;
+        this.active = false;
+      }
+
+      spawn(x = null) {
+        this.x = x === null ? randInt(150, GAME_W - 150) : x;
+        this.active = true;
+      }
+
+      checkLanded(droneX, droneY, droneFlying) {
+        if (!this.active || droneFlying) return false;
+        return Math.abs(droneX - this.x) < this.width / 2 && Math.abs(droneY - this.y) < 30;
+      }
+
+      draw(ctx) {
+        if (!this.active) return;
+
+        const x1 = this.x - this.width / 2;
+        const y1 = this.y - this.height / 2;
+
+        ctx.save();
+        ctx.fillStyle = "#52525b";
+        ctx.fillRect(x1, y1, this.width, this.height);
+
+        ctx.strokeStyle = "#a1a1aa";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x1, y1, this.width, this.height);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 30px Arial";
+        ctx.fillText("H", this.x - 11, this.y + 10);
+
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 3;
+        const c = 15;
+
+        drawLine(ctx, x1, y1, x1 + c, y1);
+        drawLine(ctx, x1, y1, x1, y1 + c);
+        drawLine(ctx, x1 + this.width, y1, x1 + this.width - c, y1);
+        drawLine(ctx, x1 + this.width, y1, x1 + this.width, y1 + c);
+        drawLine(ctx, x1, y1 + this.height, x1 + c, y1 + this.height);
+        drawLine(ctx, x1, y1 + this.height, x1, y1 + this.height - c);
+        drawLine(ctx, x1 + this.width, y1 + this.height, x1 + this.width - c, y1 + this.height);
+        drawLine(ctx, x1 + this.width, y1 + this.height, x1 + this.width, y1 + this.height - c);
+
+        ctx.restore();
+      }
+    }
+
+    function drawLine(ctx, x1, y1, x2, y2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function resetGame() {
+      game.state = "MENU";
+      game.startTime = 0;
+      game.score = 0;
+      game.remainingTime = GAME_DURATION;
+      game.message = t("statusMenu");
+      game.currentMission = "TAKEOFF";
+      game.drone = new Drone();
+      game.target = new Target();
+      game.pad = new LandingPad();
+      currentGesture = "none";
+      currentGesturePos = null;
+      lastGesture = "none";
+      gestureStableTime = 0;
+      updateInfoPanel();
+    }
+
+    function startGame() {
+      if (!cameraStarted) {
+        game.message = t("statusNeedCamera");
+        playWarningSound();
+        return;
+      }
+      game.state = "PLAYING";
+      game.startTime = performance.now();
+      game.remainingTime = GAME_DURATION;
+      game.score = 0;
+      game.currentMission = "TAKEOFF";
+      game.message = "";
+      game.drone.reset();
+      game.target.active = false;
+      game.pad.active = false;
+      playSuccessSound();
+      updateInfoPanel();
+    }
+
+    function updateInfoPanel() {
+      ui.scoreValue.textContent = String(game.score);
+      ui.timeValue.textContent = String(Math.ceil(game.remainingTime));
+      ui.missionValue.textContent = GAME_LABELS[game.currentMission] ? GAME_LABELS[game.currentMission]() : "-";
+      ui.gestureValue.textContent = gestureText(currentGesture);
+      ui.droneValue.textContent = droneStateText();
+      ui.cameraStatusValue.textContent = cameraStarted ? t("cameraReady") : t("cameraNotStarted");
+      ui.audioStatusValue.textContent = audioState.enabled ? t("audioReady") : t("audioLocked");
+      ui.musicStatusValue.textContent = audioState.musicEnabled ? t("bgmOn") : t("bgmOff");
+    }
+
+    function gestureText(g) {
+      if (g === "open") return t("gestureOpen");
+      if (g === "fist") return t("gestureFist");
+      if (g === "point") return t("gesturePoint");
+      if (g === "other") return t("gestureOther");
+      return t("gestureNone");
+    }
+
+    function droneStateText() {
+      if (game.drone?.isLanding) return t("stateLanding");
+      if (game.drone?.isFlying) return t("stateFlying");
+      return t("stateGrounded");
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    function mapToCanvasX(x) {
+      return x * GAME_W;
+    }
+
+    function mapToCanvasY(y) {
+      return y * GAME_H;
+    }
+
+    function recognizeGesture(landmarks) {
+      if (!landmarks || landmarks.length === 0) {
+        return { gesture: "none", pos: null };
+      }
+
+      const wrist = landmarks[0];
+      const indexTip = landmarks[8];
+      const indexMcp = landmarks[5];
+      const middleTip = landmarks[12];
+      const middleMcp = landmarks[9];
+      const ringTip = landmarks[16];
+      const ringMcp = landmarks[13];
+      const pinkyTip = landmarks[20];
+      const pinkyMcp = landmarks[17];
+
+      const palmX = (wrist.x + indexMcp.x + pinkyMcp.x) / 3;
+      const palmY = (wrist.y + indexMcp.y + pinkyMcp.y) / 3;
+
+      function isFingerExtended(tip, mcp) {
+        return tip.y < mcp.y - 0.05;
+      }
+
+      const indexExtended = isFingerExtended(indexTip, indexMcp);
+      const middleExtended = isFingerExtended(middleTip, middleMcp);
+      const ringExtended = isFingerExtended(ringTip, ringMcp);
+      const pinkyExtended = isFingerExtended(pinkyTip, pinkyMcp);
+
+      const extendedCount = [indexExtended, middleExtended, ringExtended, pinkyExtended].filter(Boolean).length;
+
+      if (extendedCount >= 3) {
+        return { gesture: "open", pos: { x: palmX, y: palmY } };
+      }
+
+      if (extendedCount <= 1 && !indexExtended) {
+        return { gesture: "fist", pos: { x: palmX, y: palmY } };
+      }
+
+      if (indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
+        return { gesture: "point", pos: { x: indexTip.x, y: indexTip.y } };
+      }
+
+      return { gesture: "other", pos: { x: palmX, y: palmY } };
+    }
+
+    function drawBackground() {
+      const grd = ctx.createLinearGradient(0, 0, 0, GAME_H - 150);
+      grd.addColorStop(0, "#a5d8ff");
+      grd.addColorStop(1, "#f2c38b");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, GAME_W, GAME_H - 150);
+
+      ctx.fillStyle = "#5b9b59";
+      ctx.fillRect(0, GAME_H - 150, GAME_W, 150);
+
+      ctx.strokeStyle = "rgba(40,120,40,0.45)";
+      for (let i = 0; i < 50; i++) {
+        const x = (i * 97) % GAME_W;
+        const y = GAME_H - 20 - ((i * 33) % 120);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + ((i % 3) - 1) * 4, y - 10);
+        ctx.stroke();
+      }
+    }
+
+    function drawPlayerZone(handDetected) {
+      const centerX = GAME_W / 2;
+      const centerY = GAME_H / 2 + 50;
+      const zoneW = 400;
+      const zoneH = 500;
+      const x1 = centerX - zoneW / 2;
+      const y1 = centerY - zoneH / 2;
+      const x2 = centerX + zoneW / 2;
+      const y2 = centerY + zoneH / 2;
+      const color = handDetected ? "#22c55e" : "#facc15";
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+
+      const dash = 20;
+      const gap = 10;
+
+      for (let x = x1; x < x2; x += dash + gap) {
+        drawLine(ctx, x, y1, Math.min(x + dash, x2), y1);
+        drawLine(ctx, x, y2, Math.min(x + dash, x2), y2);
+      }
+
+      for (let y = y1; y < y2; y += dash + gap) {
+        drawLine(ctx, x1, y, x1, Math.min(y + dash, y2));
+        drawLine(ctx, x2, y, x2, Math.min(y + dash, y2));
+      }
+
+      const corners = [[x1, y1],[x2, y1],[x1, y2],[x2, y2]];
+      for (const [cx, cy] of corners) {
+        const dx = cx === x1 ? 25 : -25;
+        const dy = cy === y1 ? 25 : -25;
+        drawLine(ctx, cx, cy, cx + dx, cy);
+        drawLine(ctx, cx, cy, cx, cy + dy);
+      }
+
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(centerX - 140, y1 - 40, 280, 30);
+      ctx.fillStyle = color;
+      ctx.font = "bold 24px Arial";
+      const text = handDetected ? (lang === "zh" ? "已偵測到手部" : "Hand Detected") : (lang === "zh" ? "請將手放在此區域" : "Show Your Hand Here");
+      ctx.fillText(text, centerX - ctx.measureText(text).width / 2, y1 - 16);
+
+      ctx.restore();
+    }
+
+    function drawTopBar() {
+      ctx.save();
+      ctx.fillStyle = "rgba(30,41,59,0.88)";
+      ctx.fillRect(40, 24, GAME_W - 80, 54);
+
+      const ratio = Math.max(0, game.remainingTime / GAME_DURATION);
+      const bw = (GAME_W - 92) * ratio;
+      ctx.fillStyle = game.remainingTime > 10 ? "#16a34a" : "#dc2626";
+      ctx.fillRect(46, 30, bw, 42);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 26px Arial";
+      ctx.fillText(`${t("time")}: ${Math.ceil(game.remainingTime)}s`, 64, 58);
+
+      const scoreText = `${t("score")}: ${game.score}`;
+      ctx.fillText(scoreText, GAME_W - 60 - ctx.measureText(scoreText).width, 58);
+      ctx.restore();
+    }
+
+    function drawMissionBox() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillRect(GAME_W / 2 - 210, 118, 420, 66);
+
+      ctx.fillStyle =
+        game.currentMission === "TAKEOFF" ? "#22c55e" :
+        game.currentMission === "FLY_TO_TARGET" ? "#facc15" :
+        "#fb923c";
+
+      ctx.font = "bold 34px Arial";
+      const missionTitle = GAME_LABELS[game.currentMission] ? GAME_LABELS[game.currentMission]() : "-";
+      ctx.fillText(missionTitle, GAME_W / 2 - ctx.measureText(missionTitle).width / 2, 158);
+
+      ctx.fillStyle = "#e5e7eb";
+      ctx.font = "20px Arial";
+      let sub = "";
+      if (game.currentMission === "TAKEOFF") sub = lang === "zh" ? "張開手掌讓無人機起飛" : "Open palm to take off";
+      if (game.currentMission === "FLY_TO_TARGET") sub = lang === "zh" ? "用單指指向移動無人機" : "Point to move the drone";
+      if (game.currentMission === "LAND") sub = lang === "zh" ? "握拳降落到平台上" : "Make a fist to land";
+      ctx.fillText(sub, GAME_W / 2 - ctx.measureText(sub).width / 2, 178);
+
+      ctx.restore();
+    }
+
+    function drawStatusMessage() {
+      if (!game.message) return;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(GAME_W / 2 - 220, GAME_H - 110, 440, 50);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 24px Arial";
+      ctx.fillText(game.message, GAME_W / 2 - ctx.measureText(game.message).width / 2, GAME_H - 76);
+      ctx.restore();
+    }
+
+    function drawMenuOverlay() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.7)";
+      ctx.fillRect(150, 150, GAME_W - 300, 400);
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 52px Arial";
+      const ttl = lang === "zh" ? "無人機手勢控制" : "DRONE GESTURE CONTROL";
+      ctx.fillText(ttl, GAME_W / 2 - ctx.measureText(ttl).width / 2, 250);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "30px Arial";
+      const sub = lang === "zh" ? "使用你的手勢控制無人機！" : "Control the drone with your hand!";
+      ctx.fillText(sub, GAME_W / 2 - ctx.measureText(sub).width / 2, 310);
+
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText(lang === "zh" ? "張開手掌 = 起飛" : "Open Palm = Takeoff", GAME_W / 2 - 160, 380);
+
+      ctx.fillStyle = "#facc15";
+      ctx.fillText(lang === "zh" ? "食指指向 = 移動" : "Point Finger = Move", GAME_W / 2 - 160, 425);
+
+      ctx.fillStyle = "#fb923c";
+      ctx.fillText(lang === "zh" ? "握拳 = 降落" : "Fist = Land", GAME_W / 2 - 160, 470);
+
+      ctx.fillStyle = "#d1d5db";
+      ctx.font = "28px Arial";
+      const st = cameraStarted
+        ? (lang === "zh" ? "按右上角開始遊戲" : "Press Start Game above")
+        : (lang === "zh" ? "請先啟動攝影機" : "Please start the camera first");
+      ctx.fillText(st, GAME_W / 2 - ctx.measureText(st).width / 2, 525);
+      ctx.restore();
+    }
+
+    function drawGameOver() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,40,0.75)";
+      ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+      const title = lang === "zh" ? "遊戲結束" : "GAME OVER";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 62px Arial";
+      ctx.fillText(title, GAME_W / 2 - ctx.measureText(title).width / 2, 210);
+
+      const scoreText = `${t("score")}: ${game.score}`;
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "bold 44px Arial";
+      ctx.fillText(scoreText, GAME_W / 2 - ctx.measureText(scoreText).width / 2, 300);
+
+      let rating = "";
+      if (game.score >= 200) rating = lang === "zh" ? "專家飛手！" : "EXPERT PILOT!";
+      else if (game.score >= 150) rating = lang === "zh" ? "熟練操作者！" : "SKILLED OPERATOR!";
+      else if (game.score >= 100) rating = lang === "zh" ? "飛得不錯！" : "GOOD FLYING!";
+      else rating = lang === "zh" ? "再接再厲！" : "KEEP PRACTICING!";
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 38px Arial";
+      ctx.fillText(rating, GAME_W / 2 - ctx.measureText(rating).width / 2, 380);
+
+      const note = lang === "zh" ? "按右上角開始遊戲重新挑戰" : "Press Start Game above to play again";
+      ctx.fillStyle = "#d1d5db";
+      ctx.font = "28px Arial";
+      ctx.fillText(note, GAME_W / 2 - ctx.measureText(note).width / 2, 470);
+
+      ctx.restore();
+    }
+
+    function drawLandmarks(landmarks) {
+      if (!landmarks) return;
+      ctx.save();
+      ctx.strokeStyle = "#22c55e";
+      ctx.fillStyle = "#fde047";
+      ctx.lineWidth = 2;
+
+      const connections = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],
+        [0,17]
+      ];
+
+      for (const [a, b] of connections) {
+        const p1 = landmarks[a];
+        const p2 = landmarks[b];
+        drawLine(
+          ctx,
+          GAME_W - mapToCanvasX(p1.x),
+          mapToCanvasY(p1.y),
+          GAME_W - mapToCanvasX(p2.x),
+          mapToCanvasY(p2.y)
+        );
+      }
+
+      for (const p of landmarks) {
+        ctx.beginPath();
+        ctx.arc(GAME_W - mapToCanvasX(p.x), mapToCanvasY(p.y), 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    let moveTickAccumulator = 0;
+
+    function updateGame(dt) {
+      if (audioState.enabled && audioState.musicEnabled) {
+        audioState.musicPulseTimer += dt;
+        if (audioState.musicPulseTimer >= 1.4) {
+          audioState.musicPulseTimer = 0;
+          playBackgroundMusicPulse();
+        }
+      }
+
+      if (game.state !== "PLAYING") return;
+
+      const elapsed = (performance.now() - game.startTime) / 1000;
+      const prevRemaining = game.remainingTime;
+      game.remainingTime = Math.max(0, GAME_DURATION - elapsed);
+
+      if (prevRemaining > 10 && game.remainingTime <= 10) {
+        playWarningSound();
+      }
+
+      if (game.remainingTime <= 0) {
+        game.state = "GAMEOVER";
+        game.message = t("statusGameOver");
+        playGameOverSound();
+        updateInfoPanel();
+        return;
+      }
+
+      if (currentGesture === lastGesture && currentGesture !== "none") {
+        gestureStableTime += dt;
+      } else {
+        gestureStableTime = 0;
+      }
+      lastGesture = currentGesture;
+
+      if (gestureStableTime > 0.3) {
+        if (currentGesture === "open" && !game.drone.isFlying) {
+          game.drone.takeoff();
+        } else if (currentGesture === "fist" && game.drone.isFlying && !game.drone.isLanding) {
+          game.drone.land();
+        }
+      }
+
+      if (currentGesture === "point" && currentGesturePos && game.drone.isFlying && !game.drone.isLanding) {
+        const tx = GAME_W - mapToCanvasX(currentGesturePos.x);
+        const ty = mapToCanvasY(currentGesturePos.y);
+        game.drone.moveTo(tx, ty);
+
+        moveTickAccumulator += dt;
+        if (moveTickAccumulator >= 0.18) {
+          moveTickAccumulator = 0;
+          playMoveTickSound();
+        }
+      } else {
+        moveTickAccumulator = 0;
+      }
+
+      game.drone.update(dt);
+      game.target.update(dt);
+
+      if (game.currentMission === "TAKEOFF") {
+        if (game.drone.isFlying) {
+          game.score += 10;
+          game.currentMission = "FLY_TO_TARGET";
+          game.target.spawn();
+          game.message = t("statusSuccess");
+          playSuccessSound();
+        }
+      } else if (game.currentMission === "FLY_TO_TARGET") {
+        if (game.target.checkReached(game.drone.x, game.drone.y)) {
+          game.score += 20;
+          game.target.active = false;
+          game.currentMission = "LAND";
+          game.pad.spawn();
+          game.message = t("statusTargetReached");
+          playTargetReachedSound();
+        }
+      } else if (game.currentMission === "LAND") {
+        if (game.pad.checkLanded(game.drone.x, game.drone.y, game.drone.isFlying)) {
+          game.score += 30;
+          game.pad.active = false;
+          game.currentMission = "TAKEOFF";
+          game.message = t("statusLanded");
+          playSuccessSound();
+        }
+      }
+
+      updateInfoPanel();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      const scaleX = canvas.clientWidth / GAME_W;
+      const scaleY = canvas.clientHeight / GAME_H;
+      ctx.scale(scaleX, scaleY);
+
+      drawBackground();
+      drawPlayerZone(!!latestLandmarks);
+
+      game.target.draw(ctx);
+      game.pad.draw(ctx);
+      game.drone.draw(ctx);
+      drawLandmarks(latestLandmarks);
+
+      drawTopBar();
+
+      if (game.state === "MENU") {
+        drawMenuOverlay();
+      } else if (game.state === "PLAYING") {
+        drawMissionBox();
+      } else if (game.state === "GAMEOVER") {
+        drawGameOver();
+      }
+
+      drawStatusMessage();
+
+      ctx.restore();
+    }
+
+    function loop(ts) {
+      if (!lastFrameTime) lastFrameTime = ts;
+      const dt = Math.min(0.05, (ts - lastFrameTime) / 1000);
+      lastFrameTime = ts;
+
+      updateGame(dt);
+      render();
+
+      requestAnimationFrame(loop);
+    }
+
+    async function setupHands() {
+      hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 0,
+        minDetectionConfidence: 0.7,
+        minTrackingConfidence: 0.5
+      });
+
+      hands.onResults((results) => {
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          latestLandmarks = results.multiHandLandmarks[0];
+          const result = recognizeGesture(latestLandmarks);
+          currentGesture = result.gesture;
+          currentGesturePos = result.pos;
+        } else {
+          latestLandmarks = null;
+          currentGesture = "none";
+          currentGesturePos = null;
+        }
+        updateInfoPanel();
+      });
+    }
+
+    async function startCamera() {
+      try {
+        await setupHands();
+
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        await video.play();
+
+        cameraStarted = true;
+        ui.cameraStatusValue.textContent = t("cameraReady");
+        updateInfoPanel();
+
+        const camera = new Camera(video, {
+          onFrame: async () => {
+            if (hands) {
+              await hands.send({ image: video });
+            }
+          },
+          width: 1280,
+          height: 720
+        });
+
+        camera.start();
+        playButtonClickSound();
+      } catch (err) {
+        console.error(err);
+        cameraStarted = false;
+        ui.cameraStatusValue.textContent = t("cameraError");
+        alert(t("alertCameraFailed"));
+      }
+    }
+
+    ui.audioBtn.addEventListener("click", async () => {
+      await unlockAudio();
+    });
+
+    ui.musicBtn.addEventListener("click", async () => {
+      await unlockAudio();
+      toggleMusic();
+    });
+
+    ui.cameraBtn.addEventListener("click", async () => {
+      await unlockAudio();
+      playButtonClickSound();
+      startCamera();
+    });
+
+    ui.startBtn.addEventListener("click", async () => {
+      await unlockAudio();
+      playButtonClickSound();
+      startGame();
+    });
+
+    ui.resetBtn.addEventListener("click", async () => {
+      await unlockAudio();
+      playButtonClickSound();
+      resetGame();
+    });
+
+    resetGame();
+    applyLanguage();
+    resizeCanvas();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

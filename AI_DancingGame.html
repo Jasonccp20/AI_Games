@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby Shark AI Dance - Web MVP</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 16px;
+      text-align: center;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: #67e8f9;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 16px;
+      width: 100%;
+    }
+
+    .stage-wrap {
+      width: 100%;
+      max-width: 1100px;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    video,
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    video {
+      transform: scaleX(-1);
+      background: #000;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .controls,
+    .status,
+    .intro {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .intro {
+      display: block;
+      color: #e2e8f0;
+      line-height: 1.7;
+    }
+
+    .intro h2 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      color: #67e8f9;
+    }
+
+    .intro p {
+      margin: 0 0 8px;
+    }
+
+    .intro ul {
+      margin: 8px 0 0 20px;
+      padding: 0;
+    }
+
+    .intro li {
+      margin-bottom: 6px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      background: #06b6d4;
+      color: #06202a;
+      font-weight: bold;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    button.secondary {
+      background: #eab308;
+      color: #1f2937;
+    }
+
+    button.danger {
+      background: #ef4444;
+      color: white;
+    }
+
+    .status-item {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #1e293b;
+      font-size: 0.95rem;
+    }
+
+    .hint {
+      max-width: 1100px;
+      width: 100%;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    code {
+      background: #1e293b;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #fde68a;
+    }
+
+    @media (max-width: 768px) {
+      header h1 {
+        font-size: 1.2rem;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .controls {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="titleText">Baby Shark AI Dance - Web MVP</h1>
+  </header>
+
+  <div class="app">
+    <div class="stage-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <button id="langBtn">EN</button>
+        <button id="initBtn">初始化攝影機</button>
+        <button id="startBtn" class="secondary">開始遊戲</button>
+        <button id="restartBtn">重新開始</button>
+        <button id="muteBtn">靜音：關</button>
+      </div>
+
+      <div class="status">
+        <div class="status-item" id="cameraStatus">Camera: 未初始化</div>
+        <div class="status-item" id="poseStatus">Pose: 未載入</div>
+        <div class="status-item" id="audioStatus">Audio: 可用</div>
+        <div class="status-item" id="stateStatus">State: MENU</div>
+      </div>
+
+      <div class="intro">
+        <h2 id="introTitle">遊戲玩法說明</h2>
+        <p id="introDesc">
+          這是一個使用攝影機與姿勢辨識的跳舞互動遊戲。玩家需要站在畫面中央的區域內，並依照畫面提示做出指定動作來獲得分數。
+        </p>
+        <ul id="introList">
+          <li>先按「初始化攝影機」並允許瀏覽器使用鏡頭。</li>
+          <li>站到畫面中央的框框內，讓系統看到你的身體。</li>
+          <li>按下「開始遊戲」，在倒數時間內完成提示動作。</li>
+          <li>每次成功做出指定姿勢即可得 1 分。</li>
+          <li>時間結束後會顯示你的總分。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hint" id="hintBox">
+      <strong id="hintTitle">使用說明：</strong><br />
+      <span id="hintContent">
+        1. 先按「初始化攝影機」<br />
+        2. 允許瀏覽器使用攝影機<br />
+        3. 看到人物後，站到畫面中央黃色框內<br />
+        4. 按「開始遊戲」開始 30 秒挑戰<br />
+        5. 若要背景音樂，請把 <code>BabySharkDance.mp3</code> 放在與本檔案相同目錄
+      </span>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      PoseLandmarker,
+      FilesetResolver,
+      DrawingUtils
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("overlay");
+    const ctx = canvas.getContext("2d");
+
+    const titleText = document.getElementById("titleText");
+    const langBtn = document.getElementById("langBtn");
+    const initBtn = document.getElementById("initBtn");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const muteBtn = document.getElementById("muteBtn");
+
+    const cameraStatus = document.getElementById("cameraStatus");
+    const poseStatus = document.getElementById("poseStatus");
+    const audioStatus = document.getElementById("audioStatus");
+    const stateStatus = document.getElementById("stateStatus");
+
+    const introTitle = document.getElementById("introTitle");
+    const introDesc = document.getElementById("introDesc");
+    const introList = document.getElementById("introList");
+
+    const hintTitle = document.getElementById("hintTitle");
+    const hintContent = document.getElementById("hintContent");
+
+    const WIDTH = 1280;
+    const HEIGHT = 720;
+
+    const PLAYER_ZONE = {
+      x: WIDTH / 2,
+      y: HEIGHT / 2 + 50,
+      width: 400,
+      height: 500
+    };
+
+    const COLORS = {
+      zone: "#00ffff",
+      zoneOk: "#00ff00",
+      zoneWarning: "#ff0000"
+    };
+
+    const TASKS = ["Baby Shark", "Daddy Shark", "Shark Fin"];
+
+    const GameState = {
+      MENU: "MENU",
+      PLAYING: "PLAYING",
+      GAMEOVER: "GAMEOVER"
+    };
+
+    const i18n = {
+      zh: {
+        pageTitle: "Baby Shark AI Dance - Web MVP",
+        langBtn: "EN",
+        initBtn: "初始化攝影機",
+        startBtn: "開始遊戲",
+        restartBtn: "重新開始",
+        muteOn: "靜音：開",
+        muteOff: "靜音：關",
+        cameraNotInit: "Camera: 未初始化",
+        cameraLoading: "Camera: 初始化中...",
+        cameraReady: "Camera: 已啟用",
+        cameraFail: "Camera: 初始化失敗",
+        poseNotLoaded: "Pose: 未載入",
+        poseLoading: "Pose: 載入中...",
+        poseReady: "Pose: 已載入",
+        poseFail: "Pose: 載入失敗",
+        audioReady: "Audio: 可用",
+        audioNoBgm: "Audio: BGM 未找到，僅使用音效",
+        statePrefix: "State",
+        introTitle: "遊戲玩法說明",
+        introDesc: "這是一個使用攝影機與姿勢辨識的跳舞互動遊戲。玩家需要站在畫面中央的區域內，並依照畫面提示做出指定動作來獲得分數。",
+        introList: [
+          "先按「初始化攝影機」並允許瀏覽器使用鏡頭。",
+          "站到畫面中央的框框內，讓系統看到你的身體。",
+          "按下「開始遊戲」，在倒數時間內完成提示動作。",
+          "每次成功做出指定姿勢即可得 1 分。",
+          "時間結束後會顯示你的總分。"
+        ],
+        hintTitle: "使用說明：",
+        hintHtml: `
+          1. 先按「初始化攝影機」<br />
+          2. 允許瀏覽器使用攝影機<br />
+          3. 看到人物後，站到畫面中央黃色框內<br />
+          4. 按「開始遊戲」開始 30 秒挑戰<br />
+          5. 若要背景音樂，請把 <code>BabySharkDance.mp3</code> 放在與本檔案相同目錄
+        `,
+        menuTitle: "BABY SHARK AI DANCE",
+        menuStart: "按下開始按鈕",
+        menuGuide: "站進黃色區域開始遊戲！",
+        menuAllow: "請先允許攝影機權限",
+        standHere: "站在這裡",
+        perfectPosition: "站位正確！",
+        moveToZone: "請移動到框內！",
+        noPose: "尚未偵測到姿勢",
+        time: "時間",
+        score: "分數",
+        gameOver: "時間到！",
+        finalScore: "最終分數",
+        restartHint: "按重新開始或開始遊戲再玩一次",
+        scoreSuccess: "GOOD JOB! +1",
+        alertInitFirst: "請先初始化攝影機",
+        alertCameraFail: "無法啟用攝影機或載入姿勢模型。請確認你在 localhost/HTTPS 下執行，並已允許攝影機權限。",
+        rating1: "不錯的開始，再試一次！",
+        rating2: "表現很好，繼續跳！",
+        rating3: "Good Try! Practice More!",
+        rating4: "AMAZING! 你是鯊魚大師！",
+        taskInstruction: {
+          "Baby Shark": "雙手在胸前靠近！",
+          "Daddy Shark": "雙手向左右張開！",
+          "Shark Fin": "雙手向上舉高！"
+        }
+      },
+      en: {
+        pageTitle: "Baby Shark AI Dance - Web MVP",
+        langBtn: "中文",
+        initBtn: "Init Camera",
+        startBtn: "Start Game",
+        restartBtn: "Restart",
+        muteOn: "Mute: On",
+        muteOff: "Mute: Off",
+        cameraNotInit: "Camera: Not initialized",
+        cameraLoading: "Camera: Initializing...",
+        cameraReady: "Camera: Ready",
+        cameraFail: "Camera: Failed",
+        poseNotLoaded: "Pose: Not loaded",
+        poseLoading: "Pose: Loading...",
+        poseReady: "Pose: Ready",
+        poseFail: "Pose: Failed",
+        audioReady: "Audio: Ready",
+        audioNoBgm: "Audio: BGM not found, SFX only",
+        statePrefix: "State",
+        introTitle: "How to Play",
+        introDesc: "This is a camera-based dance interaction game using pose detection. Stand inside the center zone and perform the requested pose to earn points.",
+        introList: [
+          "Click 'Init Camera' and allow browser camera access.",
+          "Stand inside the center box so the system can see you.",
+          "Click 'Start Game' and follow the pose prompts before time runs out.",
+          "You get 1 point for each correct pose.",
+          "Your final score will be shown when the timer ends."
+        ],
+        hintTitle: "Instructions:",
+        hintHtml: `
+          1. Click "Init Camera"<br />
+          2. Allow browser camera access<br />
+          3. Stand inside the yellow center zone<br />
+          4. Click "Start Game" to begin the 30-second challenge<br />
+          5. To use background music, put <code>BabySharkDance.mp3</code> in the same folder
+        `,
+        menuTitle: "BABY SHARK AI DANCE",
+        menuStart: "Press Start Button",
+        menuGuide: "Stand in the yellow zone to play!",
+        menuAllow: "Allow camera access first",
+        standHere: "Stand Here",
+        perfectPosition: "Perfect Position!",
+        moveToZone: "Move to the Zone!",
+        noPose: "No pose detected",
+        time: "Time",
+        score: "Score",
+        gameOver: "TIME'S UP!",
+        finalScore: "Final Score",
+        restartHint: "Press Restart or Start to play again",
+        scoreSuccess: "GOOD JOB! +1",
+        alertInitFirst: "Please initialize the camera first",
+        alertCameraFail: "Unable to access camera or load pose model. Please run on localhost/HTTPS and allow camera permission.",
+        rating1: "Nice Start! Try Again!",
+        rating2: "Great Job! Keep Dancing!",
+        rating3: "Good Try! Practice More!",
+        rating4: "AMAZING! You're a Shark Master!",
+        taskInstruction: {
+          "Baby Shark": "Hands together at chest!",
+          "Daddy Shark": "Open arms wide!",
+          "Shark Fin": "Hands up high!"
+        }
+      }
+    };
+
+    const game = {
+      state: GameState.MENU,
+      score: 0,
+      gameDuration: 30,
+      startTime: 0,
+      currentTask: "",
+      feedbackTimer: 0,
+      scoreFlash: 0,
+      lastWarningSecond: null,
+      playerInZone: false,
+      landmarks: null,
+      initialized: false,
+      muted: false,
+      lang: "zh",
+      bgmAvailable: true
+    };
+
+    let poseLandmarker = null;
+    let drawingUtils = null;
+    let lastVideoTime = -1;
+    let animationId = null;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const bgm = new Audio("BabySharkDance.mp3");
+    bgm.loop = true;
+    bgm.volume = 0.5;
+    bgm.addEventListener("error", () => {
+      game.bgmAvailable = false;
+      audioStatus.textContent = t("audioNoBgm");
+    });
+
+    function t(key) {
+      return i18n[game.lang][key];
+    }
+
+    function getTaskInstruction(taskName) {
+      return i18n[game.lang].taskInstruction[taskName] || "";
+    }
+
+    function updateUIText() {
+      document.title = t("pageTitle");
+      titleText.textContent = t("pageTitle");
+      langBtn.textContent = t("langBtn");
+      initBtn.textContent = t("initBtn");
+      startBtn.textContent = t("startBtn");
+      restartBtn.textContent = t("restartBtn");
+      muteBtn.textContent = game.muted ? t("muteOn") : t("muteOff");
+
+      introTitle.textContent = t("introTitle");
+      introDesc.textContent = t("introDesc");
+      introList.innerHTML = "";
+      t("introList").forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        introList.appendChild(li);
+      });
+
+      hintTitle.textContent = t("hintTitle");
+      hintContent.innerHTML = t("hintHtml");
+
+      if (!game.initialized) {
+        cameraStatus.textContent = t("cameraNotInit");
+        poseStatus.textContent = t("poseNotLoaded");
+      }
+
+      if (game.bgmAvailable) {
+        audioStatus.textContent = t("audioReady");
+      } else {
+        audioStatus.textContent = t("audioNoBgm");
+      }
+
+      updateStatus();
+      render();
+    }
+
+    function updateStatus() {
+      stateStatus.textContent = `${t("statePrefix")}: ${game.state}`;
+    }
+
+    function resizeCanvasToDisplaySize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+
+    function scaleX(x) {
+      return (x / WIDTH) * canvas.width;
+    }
+
+    function scaleY(y) {
+      return (y / HEIGHT) * canvas.height;
+    }
+
+    function playTone(freq = 440, duration = 0.15, type = "sine", volume = 0.03) {
+      if (game.muted) return;
+      if (!audioCtx) return;
+
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      oscillator.type = type;
+      oscillator.frequency.value = freq;
+      gainNode.gain.value = volume;
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      gainNode.gain.setValueAtTime(volume, now);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+
+    function playScoreSound() {
+      playTone(523, 0.08, "sine", 0.04);
+      setTimeout(() => playTone(659, 0.08, "sine", 0.04), 70);
+      setTimeout(() => playTone(784, 0.12, "sine", 0.04), 140);
+    }
+
+    function playStartSound() {
+      playTone(440, 0.12, "triangle", 0.05);
+      setTimeout(() => playTone(554, 0.12, "triangle", 0.05), 100);
+      setTimeout(() => playTone(659, 0.18, "triangle", 0.05), 200);
+    }
+
+    function playGameOverSound() {
+      playTone(392, 0.14, "sawtooth", 0.04);
+      setTimeout(() => playTone(330, 0.14, "sawtooth", 0.04), 140);
+      setTimeout(() => playTone(262, 0.20, "sawtooth", 0.04), 280);
+    }
+
+    function playWarningSound() {
+      playTone(880, 0.10, "square", 0.03);
+    }
+
+    function playTaskChangeSound() {
+      playTone(600, 0.12, "triangle", 0.03);
+    }
+
+    function startBgm() {
+      if (game.muted || !game.bgmAvailable) return;
+      bgm.currentTime = 0;
+      bgm.play().catch(() => {});
+    }
+
+    function stopBgm() {
+      bgm.pause();
+      bgm.currentTime = 0;
+    }
+
+    function pauseBgm() {
+      bgm.pause();
+    }
+
+    function unpauseBgm() {
+      if (!game.muted && game.bgmAvailable) {
+        bgm.play().catch(() => {});
+      }
+    }
+
+    function randomTask(exclude = "") {
+      const pool = TASKS.filter(t => t !== exclude);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function calculateDistance(p1, p2) {
+      return Math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2);
+    }
+
+    function getLandmarkByName(landmarks) {
+      return {
+        nose: landmarks[0],
+        leftShoulder: landmarks[11],
+        rightShoulder: landmarks[12],
+        leftWrist: landmarks[15],
+        rightWrist: landmarks[16]
+      };
+    }
+
+    function checkPose(landmarks, task) {
+      const pts = getLandmarkByName(landmarks);
+      const leftWrist = pts.leftWrist;
+      const rightWrist = pts.rightWrist;
+      const nose = pts.nose;
+      const leftShoulder = pts.leftShoulder;
+      const rightShoulder = pts.rightShoulder;
+
+      if (!leftWrist || !rightWrist || !nose || !leftShoulder || !rightShoulder) {
+        return false;
+      }
+
+      const wristDist = calculateDistance(leftWrist, rightWrist);
+
+      if (task === "Baby Shark") {
+        return wristDist < 0.2 &&
+          leftWrist.y > nose.y &&
+          leftWrist.y < leftShoulder.y + 0.3;
+      }
+
+      if (task === "Daddy Shark") {
+        return wristDist > 0.8 &&
+          Math.abs(leftWrist.y - leftShoulder.y) < 0.3;
+      }
+
+      if (task === "Shark Fin") {
+        return wristDist < 0.2 &&
+          leftWrist.y < nose.y;
+      }
+
+      return false;
+    }
+
+    function isPlayerInZone(landmarks) {
+      if (!landmarks) return false;
+
+      const pts = getLandmarkByName(landmarks);
+      const { nose, leftShoulder, rightShoulder } = pts;
+
+      if (!nose || !leftShoulder || !rightShoulder) return false;
+
+      const centerX = ((leftShoulder.x + rightShoulder.x) / 2) * WIDTH;
+      const centerY = nose.y * HEIGHT;
+
+      const x1 = PLAYER_ZONE.x - PLAYER_ZONE.width / 2;
+      const y1 = PLAYER_ZONE.y - PLAYER_ZONE.height / 2;
+      const x2 = PLAYER_ZONE.x + PLAYER_ZONE.width / 2;
+      const y2 = PLAYER_ZONE.y + PLAYER_ZONE.height / 2;
+
+      return centerX > x1 && centerX < x2 && centerY > y1 && centerY < y2;
+    }
+
+    function drawCenteredText(text, y, size = 32, color = "#fff", weight = "bold") {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${size}px Arial`;
+      ctx.textAlign = "center";
+      ctx.fillText(text, canvas.width / 2, y);
+      ctx.restore();
+    }
+
+    function drawMusicIndicator(isPlaying, hasFile) {
+      const x = canvas.width - 90;
+      const y = 90;
+
+      let color = "#666";
+      if (!hasFile) color = "#666";
+      else if (isPlaying) color = "#00ff00";
+      else color = "#ffa500";
+
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y);
+      ctx.lineTo(x + 8, y - 25);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(x + 15, y - 25, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isPlaying) {
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.ellipse(x + 35, y - 10, 8 + i * 6, 12 + i * 6, 0, -1, 1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawSilhouette(centerX, centerY, color) {
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+
+      const headY = centerY - 150;
+      ctx.beginPath();
+      ctx.arc(scaleX(centerX), scaleY(headY), 40 * (canvas.width / WIDTH), 0, Math.PI * 2);
+      ctx.stroke();
+
+      const bodyTop = centerY - 100;
+      const bodyBottom = centerY + 80;
+
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX), scaleY(bodyTop));
+      ctx.lineTo(scaleX(centerX), scaleY(bodyBottom));
+      ctx.stroke();
+
+      const shoulderY = bodyTop + 20;
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX - 60), scaleY(shoulderY));
+      ctx.lineTo(scaleX(centerX + 60), scaleY(shoulderY));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX - 60), scaleY(shoulderY));
+      ctx.lineTo(scaleX(centerX - 100), scaleY(shoulderY + 80));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX + 60), scaleY(shoulderY));
+      ctx.lineTo(scaleX(centerX + 100), scaleY(shoulderY + 80));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX), scaleY(bodyBottom));
+      ctx.lineTo(scaleX(centerX - 50), scaleY(bodyBottom + 120));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(scaleX(centerX), scaleY(bodyBottom));
+      ctx.lineTo(scaleX(centerX + 50), scaleY(bodyBottom + 120));
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPlayerZone(landmarks, showGuide = true) {
+      const x1 = PLAYER_ZONE.x - PLAYER_ZONE.width / 2;
+      const y1 = PLAYER_ZONE.y - PLAYER_ZONE.height / 2;
+      const x2 = PLAYER_ZONE.x + PLAYER_ZONE.width / 2;
+      const y2 = PLAYER_ZONE.y + PLAYER_ZONE.height / 2;
+
+      let playerInZone = false;
+
+      if (landmarks) {
+        playerInZone = isPlayerInZone(landmarks);
+      }
+
+      let zoneColor = COLORS.zone;
+      if (!landmarks) {
+        zoneColor = COLORS.zone;
+      } else if (playerInZone) {
+        zoneColor = COLORS.zoneOk;
+      } else {
+        zoneColor = COLORS.zoneWarning;
+      }
+
+      ctx.save();
+      ctx.strokeStyle = zoneColor;
+      ctx.lineWidth = 3;
+
+      const sx1 = scaleX(x1);
+      const sy1 = scaleY(y1);
+      const sx2 = scaleX(x2);
+      const sy2 = scaleY(y2);
+
+      const dash = 20 * (canvas.width / WIDTH);
+      const gap = 10 * (canvas.width / WIDTH);
+
+      function dashedLine(x1v, y1v, x2v, y2v) {
+        ctx.setLineDash([dash, gap]);
+        ctx.beginPath();
+        ctx.moveTo(x1v, y1v);
+        ctx.lineTo(x2v, y2v);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      dashedLine(sx1, sy1, sx2, sy1);
+      dashedLine(sx1, sy2, sx2, sy2);
+      dashedLine(sx1, sy1, sx1, sy2);
+      dashedLine(sx2, sy1, sx2, sy2);
+
+      const cornerSize = 30 * (canvas.width / WIDTH);
+      const cornerThickness = 5;
+      ctx.lineWidth = cornerThickness;
+
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx1 + cornerSize, sy1);
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx1, sy1 + cornerSize);
+
+      ctx.moveTo(sx2, sy1);
+      ctx.lineTo(sx2 - cornerSize, sy1);
+      ctx.moveTo(sx2, sy1);
+      ctx.lineTo(sx2, sy1 + cornerSize);
+
+      ctx.moveTo(sx1, sy2);
+      ctx.lineTo(sx1 + cornerSize, sy2);
+      ctx.moveTo(sx1, sy2);
+      ctx.lineTo(sx1, sy2 - cornerSize);
+
+      ctx.moveTo(sx2, sy2);
+      ctx.lineTo(sx2 - cornerSize, sy2);
+      ctx.moveTo(sx2, sy2);
+      ctx.lineTo(sx2, sy2 - cornerSize);
+      ctx.stroke();
+
+      const crossSize = 20 * (canvas.width / WIDTH);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(scaleX(PLAYER_ZONE.x - 20), scaleY(PLAYER_ZONE.y));
+      ctx.lineTo(scaleX(PLAYER_ZONE.x + 20), scaleY(PLAYER_ZONE.y));
+      ctx.moveTo(scaleX(PLAYER_ZONE.x), scaleY(PLAYER_ZONE.y - 20));
+      ctx.lineTo(scaleX(PLAYER_ZONE.x), scaleY(PLAYER_ZONE.y + 20));
+      ctx.stroke();
+
+      if (showGuide) {
+        let guideText = t("standHere");
+        let guideColor = COLORS.zone;
+
+        if (landmarks && playerInZone) {
+          guideText = t("perfectPosition");
+          guideColor = COLORS.zoneOk;
+        } else if (landmarks && !playerInZone) {
+          guideText = t("moveToZone");
+          guideColor = COLORS.zoneWarning;
+        }
+
+        ctx.font = "bold 24px Arial";
+        ctx.textAlign = "center";
+        const ty = sy1 - 20;
+
+        const metrics = ctx.measureText(guideText);
+        const textW = metrics.width;
+        const center = scaleX(PLAYER_ZONE.x);
+
+        ctx.fillStyle = "rgba(0,0,0,0.7)";
+        ctx.fillRect(center - textW / 2 - 10, ty - 24, textW + 20, 36);
+
+        ctx.fillStyle = guideColor;
+        ctx.fillText(guideText, center, ty + 2);
+      }
+
+      if (!landmarks || !playerInZone) {
+        drawSilhouette(PLAYER_ZONE.x, PLAYER_ZONE.y, zoneColor);
+      }
+
+      ctx.restore();
+      return playerInZone;
+    }
+
+    function drawTopBar(remainingTime, score) {
+      const x = 30;
+      const y = 25;
+      const w = canvas.width - 60;
+      const h = 35;
+
+      ctx.save();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(x, y, w, h);
+
+      const ratio = Math.max(0, remainingTime / game.gameDuration);
+      const fillW = w * ratio;
+      ctx.fillStyle = remainingTime > 5 ? "#ff0000" : "#dc2626";
+      ctx.fillRect(x, y, fillW, h);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px Arial";
+      ctx.textAlign = "left";
+      ctx.fillText(`${t("time")}: ${Math.max(0, Math.ceil(remainingTime))}s`, x + 16, y + 24);
+      ctx.textAlign = "right";
+      ctx.fillText(`${t("score")}: ${score}`, x + w - 16, y + 24);
+      ctx.restore();
+    }
+
+    function drawMenuScreen() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      const x = canvas.width * 0.08;
+      const y = canvas.height * 0.22;
+      const w = canvas.width * 0.84;
+      const h = canvas.height * 0.5;
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+
+      drawCenteredText(t("menuTitle"), canvas.height * 0.36, 44, "#00ffff");
+      drawCenteredText(t("menuStart"), canvas.height * 0.50, 30, "#ffffff");
+      drawCenteredText(t("menuGuide"), canvas.height * 0.60, 22, "#00ffff", "normal");
+      drawCenteredText(t("menuAllow"), canvas.height * 0.67, 18, "#d1d5db", "normal");
+    }
+
+    function drawGameOverScreen() {
+      ctx.save();
+      ctx.fillStyle = "rgba(50,0,0,0.65)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      drawCenteredText(t("gameOver"), canvas.height * 0.28, 52, "#ffffff");
+      drawCenteredText(`${t("finalScore")}: ${game.score}`, canvas.height * 0.48, 40, "#00ff00");
+
+      let rating = t("rating1");
+      let color = "#ffffff";
+
+      if (game.score >= 20) {
+        rating = t("rating4");
+        color = "#00ffff";
+      } else if (game.score >= 15) {
+        rating = t("rating2");
+        color = "#00ff00";
+      } else if (game.score >= 10) {
+        rating = t("rating3");
+        color = "#ffa500";
+      }
+
+      drawCenteredText(rating, canvas.height * 0.62, 24, color, "normal");
+      drawCenteredText(t("restartHint"), canvas.height * 0.74, 20, "#d1d5db", "normal");
+    }
+
+    function drawSuccessFeedback() {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,255,0,0.85)";
+      ctx.fillRect(0, canvas.height * 0.22, canvas.width, canvas.height * 0.18);
+      ctx.restore();
+
+      drawCenteredText(t("scoreSuccess"), canvas.height * 0.34, 40, "#ffffff");
+
+      const stars = [
+        [canvas.width * 0.18, canvas.height * 0.28],
+        [canvas.width * 0.82, canvas.height * 0.28],
+        [canvas.width * 0.40, canvas.height * 0.24],
+        [canvas.width * 0.60, canvas.height * 0.24]
+      ];
+
+      ctx.save();
+      ctx.fillStyle = "#ffff00";
+      for (const [sx, sy] of stars) {
+        ctx.beginPath();
+        ctx.arc(sx + (Math.random() * 8 - 4), sy + (Math.random() * 8 - 4), 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawTaskPanel() {
+      if (game.feedbackTimer > 0) {
+        drawSuccessFeedback();
+        return;
+      }
+
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.8)";
+      ctx.fillRect(0, canvas.height * 0.22, canvas.width, canvas.height * 0.18);
+      ctx.restore();
+
+      drawCenteredText(game.currentTask, canvas.height * 0.31, 38, "#00ffff");
+      drawCenteredText(getTaskInstruction(game.currentTask), canvas.height * 0.38, 22, "#d1d5db", "normal");
+    }
+
+    function drawScoreFlash() {
+      if (game.scoreFlash <= 0) return;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(255,215,0,0.8)";
+      const tline = 18;
+      ctx.fillRect(0, 0, canvas.width, tline);
+      ctx.fillRect(0, canvas.height - tline, canvas.width, tline);
+      ctx.fillRect(0, 0, tline, canvas.height);
+      ctx.fillRect(canvas.width - tline, 0, tline, canvas.height);
+      ctx.restore();
+    }
+
+    function drawLandmarksAndSkeleton(result) {
+      if (!result || !result.landmarks || result.landmarks.length === 0) return;
+      const landmarks = result.landmarks[0];
+      if (!drawingUtils) return;
+
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+
+      drawingUtils.drawConnectors(
+        landmarks,
+        PoseLandmarker.POSE_CONNECTIONS,
+        { color: "#f542e6", lineWidth: 3 }
+      );
+
+      drawingUtils.drawLandmarks(
+        landmarks,
+        { radius: 4, fillColor: "#f57542", color: "#f57542" }
+      );
+
+      ctx.restore();
+    }
+
+    function updateGameLogic() {
+      if (game.state !== GameState.PLAYING) return;
+
+      const elapsed = (performance.now() - game.startTime) / 1000;
+      const remaining = Math.max(0, game.gameDuration - elapsed);
+
+      if (remaining <= 5 && remaining > 0) {
+        const currentSecond = Math.ceil(remaining);
+        if (currentSecond !== game.lastWarningSecond && currentSecond > 0) {
+          game.lastWarningSecond = currentSecond;
+          playWarningSound();
+        }
+      }
+
+      if (remaining <= 0) {
+        game.state = GameState.GAMEOVER;
+        stopBgm();
+        playGameOverSound();
+        updateStatus();
+        return;
+      }
+
+      game.playerInZone = isPlayerInZone(game.landmarks);
+
+      if (game.feedbackTimer > 0) {
+        game.feedbackTimer -= 1;
+        if (game.feedbackTimer === 0) {
+          game.currentTask = randomTask(game.currentTask);
+          playTaskChangeSound();
+        }
+      } else {
+        if (game.landmarks && game.playerInZone) {
+          if (checkPose(game.landmarks, game.currentTask)) {
+            game.score += 1;
+            game.feedbackTimer = 20;
+            game.scoreFlash = 10;
+            playScoreSound();
+          }
+        }
+      }
+
+      if (game.scoreFlash > 0) {
+        game.scoreFlash -= 1;
+      }
+    }
+
+    function render() {
+      resizeCanvasToDisplaySize();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const hasPose = !!game.landmarks;
+
+      if (game.state === GameState.MENU) {
+        drawPlayerZone(game.landmarks, true);
+        drawMenuScreen();
+      }
+
+      if (game.state === GameState.PLAYING) {
+        const elapsed = (performance.now() - game.startTime) / 1000;
+        const remaining = Math.max(0, game.gameDuration - elapsed);
+
+        drawPlayerZone(game.landmarks, true);
+        drawTopBar(remaining, game.score);
+        drawTaskPanel();
+        drawScoreFlash();
+        drawMusicIndicator(!bgm.paused, game.bgmAvailable);
+      }
+
+      if (game.state === GameState.GAMEOVER) {
+        drawPlayerZone(game.landmarks, false);
+        drawGameOverScreen();
+      }
+
+      if (!hasPose && game.initialized) {
+        drawCenteredText(t("noPose"), canvas.height - 30, 20, "#fca5a5", "normal");
+      }
+
+      drawLandmarksAndSkeleton(window.latestPoseResult);
+    }
+
+    async function predictWebcam() {
+      if (!poseLandmarker || video.readyState < 2) {
+        animationId = requestAnimationFrame(predictWebcam);
+        return;
+      }
+
+      const nowInMs = performance.now();
+
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const result = poseLandmarker.detectForVideo(video, nowInMs);
+        window.latestPoseResult = result;
+
+        if (result.landmarks && result.landmarks.length > 0) {
+          game.landmarks = result.landmarks[0];
+        } else {
+          game.landmarks = null;
+        }
+
+        updateGameLogic();
+        render();
+      }
+
+      animationId = requestAnimationFrame(predictWebcam);
+    }
+
+    async function createPoseLandmarker() {
+      poseStatus.textContent = t("poseLoading");
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+
+      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
+        },
+        runningMode: "VIDEO",
+        numPoses: 1
+      });
+
+      drawingUtils = new DrawingUtils(ctx);
+      poseStatus.textContent = t("poseReady");
+    }
+
+    async function initCamera() {
+      try {
+        cameraStatus.textContent = t("cameraLoading");
+        await createPoseLandmarker();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            facingMode: "user"
+          },
+          audio: false
+        });
+
+        video.srcObject = stream;
+
+        await new Promise(resolve => {
+          video.onloadedmetadata = () => resolve();
+        });
+
+        await video.play();
+
+        game.initialized = true;
+        cameraStatus.textContent = t("cameraReady");
+        render();
+
+        if (!animationId) {
+          predictWebcam();
+        }
+      } catch (err) {
+        console.error(err);
+        cameraStatus.textContent = t("cameraFail");
+        poseStatus.textContent = t("poseFail");
+        alert(t("alertCameraFail"));
+      }
+    }
+
+    async function startGame() {
+      if (!game.initialized) {
+        alert(t("alertInitFirst"));
+        return;
+      }
+
+      try {
+        await audioCtx.resume();
+      } catch (_) {}
+
+      game.state = GameState.PLAYING;
+      game.score = 0;
+      game.startTime = performance.now();
+      game.currentTask = randomTask();
+      game.feedbackTimer = 0;
+      game.scoreFlash = 0;
+      game.lastWarningSecond = null;
+
+      playStartSound();
+      startBgm();
+      updateStatus();
+      render();
+    }
+
+    async function restartGame() {
+      if (!game.initialized) {
+        alert(t("alertInitFirst"));
+        return;
+      }
+      await startGame();
+    }
+
+    function toggleMute() {
+      game.muted = !game.muted;
+      muteBtn.textContent = game.muted ? t("muteOn") : t("muteOff");
+      bgm.muted = game.muted;
+
+      if (game.muted) {
+        pauseBgm();
+      } else if (game.state === GameState.PLAYING) {
+        unpauseBgm();
+      }
+    }
+
+    function toggleLanguage() {
+      game.lang = game.lang === "zh" ? "en" : "zh";
+      updateUIText();
+    }
+
+    initBtn.addEventListener("click", initCamera);
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", restartGame);
+    muteBtn.addEventListener("click", toggleMute);
+    langBtn.addEventListener("click", toggleLanguage);
+
+    window.addEventListener("keydown", async (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "a") {
+        if (game.state === GameState.MENU || game.state === GameState.GAMEOVER) {
+          await startGame();
+        }
+      }
+      if (key === "m") {
+        toggleMute();
+      }
+      if (key === "l") {
+        toggleLanguage();
+      }
+    });
+
+    window.addEventListener("resize", render);
+
+    updateUIText();
+    updateStatus();
+    render();
+  </script>
+</body>
+</html>
